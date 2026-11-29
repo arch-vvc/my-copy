@@ -1,9 +1,9 @@
 name: keepalive
 
-# Free Hugging Face Spaces sleep after 48h without a visit. A plain GET to the
-# Space URL counts as a visit and wakes it if it is already asleep.
-# Set the repo variable HF_SPACE_URL (Settings > Secrets and variables > Actions
-# > Variables), e.g. https://<user>-<space>.hf.space
+# Streamlit Community Cloud hibernates apps after 12h without a visitor.
+# This visits the app in a headless browser every 6h and wakes it if needed.
+# Set the repo variable APP_URL (Settings > Secrets and variables > Actions >
+# Variables), e.g. https://<name>.streamlit.app
 
 on:
   schedule:
@@ -11,19 +11,32 @@ on:
   workflow_dispatch:
 
 jobs:
-  ping:
+  visit:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - name: Ping the Space
-        env:
-          URL: ${{ vars.HF_SPACE_URL }}
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install browser
         run: |
-          if [ -z "$URL" ]; then echo "HF_SPACE_URL is not set"; exit 1; fi
-          for i in 1 2 3 4 5 6; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' -L --max-time 60 "$URL")
-            echo "attempt $i: HTTP $code"
-            [ "$code" = "200" ] && exit 0
-            sleep 30
-          done
-          exit 1
+          pip install playwright
+          playwright install --with-deps --only-shell chromium
+
+      - name: Visit the app
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          if [ -z "$APP_URL" ]; then echo "APP_URL is not set"; exit 1; fi
+          python .github/scripts/keepalive.py "$APP_URL"
+
+      - name: Keep screenshot on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: keepalive-failure
+          path: keepalive-failure.png
+          if-no-files-found: ignore
