@@ -18,3 +18,4 @@ data/stream/*.log
 data/raw/DataCoSupplyChainDataset.csv
 data/raw/superstore_dataset.csv
 *.egg-info/
+reports/overnight-runner.log

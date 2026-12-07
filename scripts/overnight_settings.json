@@ -1,0 +1,12 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          { "type": "command", "command": "/Users/archit/dev/capstone_project/myenv/bin/python /Users/archit/dev/capstone_project/scripts/guard.py || exit 2" }
+        ]
+      }
+    ]
+  }
+}
