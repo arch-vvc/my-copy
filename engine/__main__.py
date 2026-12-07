@@ -17,6 +17,7 @@ def main(argv=None) -> int:
     ap.add_argument("--yes", action="store_true", help="accept the proposed mapping")
     ap.add_argument("--no-trial", action="store_true", help="skip the vaccine trial")
     ap.add_argument("--out", default="output/engine")
+    ap.add_argument("--bank", help="memory.json from another dataset, replayed as a strain")
     args = ap.parse_args(argv)
     try:
         df = adapter.read_csv(args.csv)
@@ -31,7 +32,8 @@ def main(argv=None) -> int:
             print("Not confirmed. Pass --yes, or --map with your own mapping.")
             return 2
         out = Path(args.out) / Path(args.csv).stem
-        report = pipeline.run(df, mapping, out, source=str(args.csv), trial=not args.no_trial)
+        report = pipeline.run(df, mapping, out, source=str(args.csv), trial_on=not args.no_trial,
+                              bank_from=args.bank)
     except (adapter.AdapterError, json.JSONDecodeError, OSError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1

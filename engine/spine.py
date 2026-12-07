@@ -39,6 +39,8 @@ class Context:
     tables: Tables
     caps: dict
     results: dict = field(default_factory=dict)
+    config: dict = field(default_factory=dict)  # cause search chosen by the contest
+    bank: list = field(default_factory=list)
 
     @property
     def flows(self):
@@ -52,10 +54,10 @@ def stage(name: str, phase: str, needs: tuple = ()):
     return register
 
 
-def run_stages(tables: Tables) -> dict:
+def run_stages(tables: Tables, config: dict | None = None) -> dict:
     from . import stages  # noqa: F401  (registers the stages)
 
-    ctx = Context(tables, capabilities(tables))
+    ctx = Context(tables, capabilities(tables), config=config or {})
     for name, phase, needs, fn in sorted(REGISTRY, key=lambda s: PHASES.index(s[1])):
         missing = [n for n in needs if not ctx.caps[n]]
         if missing:
@@ -69,4 +71,4 @@ def run_stages(tables: Tables) -> dict:
             continue
         status = "skipped" if "reason" in out else "ran"
         ctx.results[name] = {"phase": phase, "status": status, **out}
-    return {"capabilities": ctx.caps, "stages": ctx.results}
+    return {"capabilities": ctx.caps, "stages": ctx.results, "memory": ctx.bank}

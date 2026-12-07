@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 
 from .detect import Detector, label, month_index, window
+from .memory import build_bank, recall
 from .spine import stage
 
 SILENT_DAYS = 180
@@ -127,7 +128,7 @@ def root_cause(ctx):
     months = month_index(f)
     known = f["late"].notna().to_numpy()
     y = f["late"].fillna(0).to_numpy()
-    det = Detector(f)
+    det = Detector(f, **ctx.config)
     alerts = []
     for end in range(months[known].max() - 11, months[known].max() + 1):
         win, prior = window(months, known, end)
@@ -138,6 +139,7 @@ def root_cause(ctx):
             late_rows = f.iloc[rows][f["late"].iloc[rows] == 1]
             a.update(window_end=label(end), cause=" and ".join(f"{d} = {k}" for d, k in zip(a["dims"], a["key"])),
                      evidence=late_rows["flow_id"].head(5).tolist())
+            a["excess"] = round(a["late"] / a["n"] - a["usual_rate"], 4)
             alerts.append(a)
     return {"searched": "last 12 months of 2 month windows", "count": len(alerts), "alerts": alerts[::-1][:15]}
 
@@ -234,3 +236,15 @@ def safety_stock(ctx):
         out.append({"dst": dst, "product": product, "safety_stock_units": round(float(ss)),
                     "lead_time_months": round(float(times.mean()), 2), "monthly_demand": int(demand.mean())})
     return {"service_level": 0.95, "lanes": out}
+
+
+# ── Remember ───────────────────────────────────────────────────────────────
+
+@stage("memory_bank", "Remember", ("HAS_DISRUPTIONS",))
+def memory_bank(ctx):
+    ctx.bank.extend(build_bank(ctx.flows, ctx.config))
+    recalled = [{"alert": a["cause"], "window_end": a["window_end"],
+                 "memory": recall(ctx.bank, a["excess"], a["window_end"])}
+                for a in ctx.results.get("root_cause", {}).get("alerts", [])[:5]]
+    return {"episodes_stored": len(ctx.bank), "rule": "only outcomes observed in the following 2 months",
+            "recalled": recalled}
