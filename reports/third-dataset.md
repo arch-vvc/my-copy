@@ -13,19 +13,26 @@ A column named estimated, expected or similar is never an actual date; a column 
 never a party or product. The mapping is then correct, and the SCMS, DataCo, superstore and ARCOS
 mappings are unchanged. Olist is no longer unseen for the mapper.
 
-## Engine result
+## Why it raised false alarms, and the fix
+A seller with a short clean history was expected to be almost never late (under 2%), so an ordinary bad
+month looked impossible. A short history is now blended with 30 rows at the network's usual rate
+(chosen on seed 1 from 2, 10, 30, 100).
+
+Shuffled data alarm share on seeds 3 and 4, before to after: Olist 63% to 30%, DataCo 10% to 1%,
+SCMS 8% to 5%. Catch and naming rates at 30% added late rows barely moved.
+
+## Engine result now (certificate seed 2)
 | Disruption (middle dose) | Caught | False alarm | Cause named |
 |---|---|---|---|
-| supplier delays | 0.3 | 0.1 | 0.1 |
-| destination delays | 0.8 | 0.05 | 0.75 |
-| product delays | 0.2 | 0.0 | 0.1 |
-| network wide delays | 1.0 | 0.6 | n/a |
-| a supplier going quiet | 0.65 | 0.2 | n/a |
+| supplier delays | 0.25 | 0.10 | 0.10 |
+| destination delays | 0.80 | 0.10 | 0.75 |
+| product delays | 0.20 | 0.00 | 0.05 |
+| network wide delays | 1.00 | 0.60 | n/a |
+| a supplier going quiet | 0.65 | 0.20 | n/a |
 
-Catches destination delays, network wide delays. Sometimes catches a supplier going quiet. Cannot show it catches supplier delays, product delays. With nothing planted, the cause search alarms in 90% of past windows; on shuffled data, where every alarm is false, 63%.
-
-## What this shows
-The false alarm fix does not generalise: on shuffled data the search still alarms in
-63% of windows, against about 10% on SCMS and DataCo. Cause not yet known.
-Untested guess: late rates swing between the two months of a window.
-Quantity stages skip because the file has no quantity column (one row per item).
+## Still open
+- Shuffled alarms are lower but not low on Olist (20% to 30%, depending on the seed).
+- Every untouched past window raises something. With about 3,000 sellers some may be real; unchecked.
+- The network wide alarm itself still fires on 60% of untouched windows. Only its grade was fixed: no
+  disruption is graded protected with a false alarm rate above 25%.
+- Quantity stages skip because the file has no quantity column (one row per item).

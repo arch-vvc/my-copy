@@ -22,6 +22,13 @@ Branch `night/overnight-2026-12-08`, based on `my-copy` main. `origin` is untouc
 - On the superstore file, which has no supplier or promised date, nothing can be certified.
 - Cause naming (`naming.md`): large gains on DataCo; on SCMS 0.33 to 0.38.
 
+## Latest (later on 8 December)
+These replace the false alarm and naming figures above.
+- Third dataset tested, see `third-dataset.md`. Short histories now blended with 30 rows of the usual rate.
+- Windows alarming: SCMS 49% (6% by chance), DataCo 13% (6%), Olist 100% (20%).
+- Transfer check still passes: SCMS 0.60 [0.36, 0.79]; DataCo 0.36 [0.04, 0.68], weaker than before.
+- SCMS cause naming 0.35. 61 tests pass.
+
 ## Caveats
 - SCMS slice level false alarm rates remain high: up to 0.25 for slice delays on seeds 3 and 4.
 - The certificate page now opens with a one table scorecard.

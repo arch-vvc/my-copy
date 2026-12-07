@@ -69,3 +69,8 @@ def test_network_wide_rise_is_not_blamed_on_one_supplier():
     one = y.copy()
     one[win[flows.src.to_numpy()[win] == "b"]] = 1
     assert det.search(win, prior, y, extra=one)[0]["key"] == ["b"]
+
+
+def test_noisy_detector_is_never_graded_protected():
+    assert trial.grade({"trials": 20, "caught": 1.0, "false_alarm": 0.6}) == "partial"
+    assert trial.grade({"trials": 20, "caught": 1.0, "false_alarm": 0.25}) == "protected"

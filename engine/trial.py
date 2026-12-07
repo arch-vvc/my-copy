@@ -12,6 +12,7 @@ LATE_DOSES = (0.15, 0.3, 0.5)
 DROP_DOSES = (0.5, 0.8, 1.0)
 SURGE_DOSES = (1.0, 2.0, 4.0)
 MIN_TRIALS = 15
+MAX_FALSE_ALARM = 0.25  # above this, a disruption is never graded protected
 NAMES = {"src": "supplier delays", "dst": "destination delays", "product": "product delays",
          "all": "network wide delays", "silent": "a supplier going quiet", "surge": "demand surges"}
 CANDIDATES = {
@@ -178,7 +179,7 @@ def grade(cell: dict) -> str:
         return "untested"
     low = wilson(cell["caught"], cell["trials"])[0]
     gap = cell["caught"] - cell["false_alarm"]
-    if low >= 0.5 and low > wilson(cell["false_alarm"], cell["trials"])[1]:
+    if cell["false_alarm"] <= MAX_FALSE_ALARM and low >= 0.5 and low > wilson(cell["false_alarm"], cell["trials"])[1]:
         return "protected"
     return "partial" if gap >= 0.25 and low > cell["false_alarm"] else "unproven"
 
@@ -246,7 +247,7 @@ def certify(flows: pd.DataFrame, caps: dict, config: dict, n: int = 20, seed: in
             verdict += (f" With nothing planted, the cause search alarms in {noise:.0%} of past windows; "
                         f"on shuffled data, where every alarm is false, {chance:.0%}.")
     cert = {"seed": seed, "trials_per_cell": n, "grading": "middle dose; protected needs the 95% lower bound of caught to be at least 0.5 and above "
-            "the upper bound of false alarm",
+            f"the upper bound of false alarm, with false alarm no more than {MAX_FALSE_ALARM:.0%}",
             "clean_window_alarm_rate": noise, "shuffled_alarm_rate": chance,
             "verdict": verdict, "grades": grades, "pathogens": {NAMES[k]: v for k, v in pathogens.items()},
             "skipped": skipped}
