@@ -8,19 +8,23 @@ Branch `night/overnight-2026-12-08`, based on `my-copy` main. `origin` is untouc
 - README and `app.py` state each dataset's origin.
 
 ## Numbers
-- SCMS runs in about 4 s, DataCo in about 14 s. No stage failed. 58 tests pass; ruff passes on the new code.
-- Transfer check: PASS on both. Kendall tau 0.52 [0.26, 0.75] on SCMS and 0.39 [0.01, 0.68] on DataCo.
-  The DataCo interval barely clears 0, and the interval is optimistic because settings are not independent.
-- Four documented SCMS events behaved as expected, but a random country and span counts as caught 52% of
+- SCMS runs in about 4 s, DataCo in about 14 s. No stage failed. 59 tests pass; ruff passes on the new code.
+- Transfer check: PASS on both. Kendall tau 0.55 [0.33, 0.75] on SCMS and 0.45 [0.13, 0.75] on DataCo.
+  The interval is optimistic because settings are not independent.
+- Four documented SCMS events behaved as expected, but a random country and span counts as caught 48% of
   the time, so this is weak evidence.
-- With nothing planted, the cause search alarms in 61% of SCMS windows and 26% of DataCo windows.
-  This is the biggest open weakness.
+- False alarms cut. A slice is now judged against its history raised by how late everything else is,
+  with a stricter bar when many slices are tested. On shuffled data, where every alarm is false
+  (seeds 3 and 4, 'singles' rule): SCMS 38% to 11%, DataCo 16% to 7%. Cost: SCMS catch rate at 30%
+  added late rows 0.67 to 0.58; DataCo unchanged at 0.71.
+- Untouched past windows still alarm in 57% (SCMS) and 22% (DataCo); only 15% and 10% would by chance.
+- SCMS destination delays dropped from 'Catches' to 'Sometimes catches'.
 - On the superstore file, which has no supplier or promised date, nothing can be certified.
-- Cause naming (`naming.md`): large gains on DataCo; on SCMS still only 0.33 to 0.38.
+- Cause naming (`naming.md`): large gains on DataCo; on SCMS now only 0.20 to 0.33.
 
 ## Caveats
-- SCMS slice level false alarm rates are high: up to 0.30 for slice delays and 0.40 for network wide delays.
-- SCMS destination naming is 0.38 against 0.42 for the destination only rule. Target not met.
+- SCMS slice level false alarm rates remain high: up to 0.25 for slice delays on seeds 3 and 4.
+- SCMS destination naming is 0.23 against 0.40 for the destination only rule. Target not met.
 - DataCo demand surges have too few trials to grade, and its memory bank is empty (no real alarms to remember).
 - The learned router beat greedy on three seeds on SCMS by about 2%. No significance test.
 - Inventory transfer suggests where to ask; no dataset holds stock levels.

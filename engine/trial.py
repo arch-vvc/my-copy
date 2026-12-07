@@ -193,6 +193,19 @@ def clean_alarm_rate(arena: Arena, det: Detector) -> float | None:
     return round(float(np.mean(fired)), 2) if fired else None
 
 
+def chance_alarm_rate(arena: Arena, det: Detector, seed: int = 2, repeats: int = 3) -> float | None:
+    """The same share after late flags are shuffled within each month, so every alarm is false."""
+    rng, real, rates = _rng(seed, "shuffle"), arena.y, []
+    for _ in range(repeats):
+        arena.y = real.copy()
+        for month in np.unique(arena.months[arena.known]):
+            rows = np.flatnonzero(arena.known & (arena.months == month))
+            arena.y[rows] = rng.permutation(real[rows])
+        rates.append(clean_alarm_rate(arena, det))
+    arena.y = real
+    return None if None in rates else round(float(np.mean(rates)), 2)
+
+
 def certify(flows: pd.DataFrame, caps: dict, config: dict, n: int = 20, seed: int = 2,
             strain_dose: float | None = None) -> dict:
     arena = Arena(flows)
@@ -225,14 +238,16 @@ def certify(flows: pd.DataFrame, caps: dict, config: dict, n: int = 20, seed: in
     verdict = ". ".join(f"{text[g]} {', '.join(v)}" for g, v in grades.items() if v)
     verdict = verdict + "." if verdict else "Nothing could be tested on this file: " + "; ".join(
         f"{k} {v}" for k, v in skipped.items()) + "."
-    noise = None
+    noise = chance = None
     if caps["HAS_DISRUPTIONS"]:
-        noise = clean_alarm_rate(arena, Detector(flows, **config))
+        det = Detector(flows, **config)
+        noise, chance = clean_alarm_rate(arena, det), chance_alarm_rate(arena, det, seed)
         if noise is not None:
-            verdict += f" With nothing planted, the cause search still alarms in {noise:.0%} of past windows."
+            verdict += (f" With nothing planted, the cause search alarms in {noise:.0%} of past windows; "
+                        f"on shuffled data, where every alarm is false, {chance:.0%}.")
     cert = {"seed": seed, "trials_per_cell": n, "grading": "middle dose; protected needs the 95% lower bound of caught to be at least 0.5 and above "
             "the upper bound of false alarm",
-            "clean_window_alarm_rate": noise,
+            "clean_window_alarm_rate": noise, "shuffled_alarm_rate": chance,
             "verdict": verdict, "grades": grades, "pathogens": {NAMES[k]: v for k, v in pathogens.items()},
             "skipped": skipped}
     if strain_dose and caps["HAS_DISRUPTIONS"]:

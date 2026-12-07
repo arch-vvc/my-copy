@@ -108,7 +108,8 @@ def disruptions_page():
     for alert in cause.get("alerts", []):
         with st.expander(f"{alert['window_end']}: {alert['cause']}"):
             st.write(f"{alert['late']} of {alert['n']} deliveries were late in the 2 months to "
-                     f"{alert['window_end']}. The usual rate for this slice is {alert['usual_rate']:.0%}.")
+                     f"{alert['window_end']}. Expected for this slice, given how late everything else was: "
+                     f"{alert['usual_rate']:.0%}.")
             rows_behind(alert["evidence"])
     for entry in stages["memory_bank"].get("recalled", []):
         if entry["memory"]:
@@ -182,7 +183,7 @@ def live_page():
             if not alarms:
                 st.write("No alarm. Only data up to this month was used.")
             for a in alarms:
-                st.error(f"{' and '.join(a['key'])}: {a['late']} of {a['n']} late, usually {a['usual_rate']:.0%}")
+                st.error(f"{' and '.join(a['key'])}: {a['late']} of {a['n']} late, expected {a['usual_rate']:.0%}")
 
     chosen = st.select_slider("Month", ends, value=ends[-1], format_func=label, key="month")
     if st.button("Play from here"):

@@ -1,8 +1,11 @@
 import json
 
+import numpy as np
+import pandas as pd
 from test_spine import tiny
 
 from engine import adapter, memory, pipeline, spine, trial
+from engine.detect import Detector
 
 
 def test_same_input_gives_same_certificate():
@@ -51,3 +54,18 @@ def test_untestable_file_says_so():
     tables = adapter.build(df, adapter.propose(df))
     cert = trial.certify(tables.flows, spine.capabilities(tables), {}, n=5)
     assert cert["verdict"].startswith("Nothing could be tested")
+
+
+def test_network_wide_rise_is_not_blamed_on_one_supplier():
+    n = 2000
+    flows = pd.DataFrame({"src": np.resize(["a", "b", "c", "d"], n), "dst": None, "product": None})
+    prior, win = np.arange(1600), np.arange(1600, n)
+    rng = np.random.default_rng(0)
+    y = (rng.random(n) < 0.1).astype(float)
+    det = Detector(flows)
+    everywhere = y.copy()
+    everywhere[win] = rng.random(len(win)) < 0.4  # every supplier alike
+    assert det.search(win, prior, y, extra=everywhere) == []
+    one = y.copy()
+    one[win[flows.src.to_numpy()[win] == "b"]] = 1
+    assert det.search(win, prior, y, extra=one)[0]["key"] == ["b"]
