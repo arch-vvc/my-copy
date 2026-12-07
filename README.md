@@ -5,6 +5,21 @@ PES University ISA Capstone PW26_RGP_01. Team: Arnav Lunia, Anvita Kulkarni, Loh
 
 The system models a supply chain the way the immune system works. Innate immunity is statistical anomaly detection over transactions. Adaptive immunity is a graph encoder, a recovery-time model and a reinforcement-learning router that learn from the network. Immunological memory is a FAISS index of disruption records of unverified origin. Digital antibodies are the agents that pick backup suppliers, move inventory and reroute shipments. Everything runs from one command over any transaction-level dataset, and a Streamlit dashboard shows the results.
 
+## The engine (any dataset)
+
+```bash
+myenv/bin/python -m engine run path/to/data.csv           # proposes a column mapping and asks you to confirm
+streamlit run engine_app.py                               # upload, certificate, disruptions, response, live replay
+myenv/bin/python -m engine.evaluate                       # held out naming table and trial transfer check
+```
+
+Flags: `--yes` accepts the mapping, `--map mapping.json` supplies one, `--bank memory.json` replays another
+dataset's remembered disruptions, `--no-trial` skips the vaccine trial. Results go to `output/engine/<name>/`.
+
+The engine turns any CSV into four tables (nodes, edges, flows, events), runs only the stages the data
+supports, then plants known disruptions in a copy and certifies what it can and cannot catch. Evidence is in
+`reports/transfer-check.md` and `reports/naming.md`. The numbered pipeline below is the original system.
+
 ## Quick start
 
 ```bash
