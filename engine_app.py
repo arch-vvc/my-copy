@@ -102,6 +102,9 @@ def disruptions_page():
         st.info(f"Cause search skipped: {cause['reason']}")
     elif not cause["alerts"]:
         st.info("No unusual rise in late deliveries in the last 12 months.")
+    for wide in cause.get("network_wide", [])[:3]:
+        st.warning(f"{wide['window_end']}: deliveries late across the board, {wide['late_rate']:.0%} "
+                   f"against a usual {wide['usual_rate']:.0%}.")
     for alert in cause.get("alerts", []):
         with st.expander(f"{alert['window_end']}: {alert['cause']}"):
             st.write(f"{alert['late']} of {alert['n']} deliveries were late in the 2 months to "
@@ -130,6 +133,8 @@ def response_page():
     backup = stages["backup_supplier"]
     if backup["status"] != "ran":
         st.info(backup["reason"])
+    if backup["status"] == "ran" and not backup["plans"]:
+        st.info("No alarm and no late deliveries, so there is nothing to recommend.")
     for plan in backup.get("plans", []):
         with st.expander(f"{plan['dst']}, {plan['product']}: replace {plan['troubled_supplier']}"):
             st.write(f"Monthly need about {plan['monthly_need']:,.0f}. Current supplier late risk "
@@ -156,7 +161,7 @@ def live_page():
     header("Live replay")
     flows = state.flows
     known = flows.late.notna().to_numpy()
-    if not known.any():
+    if not known.any() or "cause_search" not in state.report["contests"]:
         st.info("Replay needs both a promised and an actual delivery date.")
         return
     months = month_index(flows)
