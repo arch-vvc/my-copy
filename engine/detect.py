@@ -5,9 +5,21 @@ from itertools import combinations
 
 import numpy as np
 import pandas as pd
-from scipy.stats import binom
+from scipy.stats import binom, poisson
 
 DIMS = ("src", "dst", "product")
+ALPHA = 1e-3
+FREE_TESTS = 20  # beyond this many slices in a window, each one has to clear a stricter bar
+
+
+def network_alarm(late: int, rows: int, usual_rate: float) -> bool:
+    """Is the whole window later than history allows?"""
+    return bool(rows and binom.sf(late - 1, rows, usual_rate) < ALPHA)
+
+
+def quiet_alarm(seen: int, expected: float) -> bool:
+    """Are a supplier's last 2 months improbably empty?"""
+    return bool(poisson.cdf(seen, expected) < ALPHA)
 
 
 class Detector:
@@ -15,6 +27,8 @@ class Detector:
 
     rank="excess" takes the slice with the most surplus late rows.
     rank="llr" takes the slice whose late rate is hardest to explain by its own history.
+    A slice is judged against its own history, raised when everything outside the slice is
+    later than usual too: a bad two months for the whole network is not that slice's fault.
     """
 
     def __init__(self, flows: pd.DataFrame, dims=DIMS, pairs=True, alpha=1e-3, min_n=8, rank="llr"):
@@ -34,12 +48,19 @@ class Detector:
         extra, if given, is a second late array used for the window only (planted trials)."""
         y_win = (y if extra is None else extra)[win]
         base = (y[prior].sum() + 1) / (len(prior) + 2)
-        stats = []
+        stats, tests = [], 0
         for codes, keys in zip(self.codes, self.keys):
             size = len(keys)
             past_n = np.bincount(codes[prior], minlength=size)
             past_late = np.bincount(codes[prior], weights=y[prior], minlength=size)
-            stats.append(np.clip((past_late + 2 * base) / (past_n + 2), 1e-4, 1 - 1e-4))
+            win_n = np.bincount(codes[win], minlength=size)
+            win_late = np.bincount(codes[win], weights=y_win, minlength=size)
+            rest = (y_win.sum() - win_late + 1) / (len(win) - win_n + 2)
+            lift = np.maximum(1.0, rest / (1 - rest) * (1 - base) / base)  # odds ratio, never below 1
+            p = (past_late + 2 * base) / (past_n + 2)
+            stats.append(np.clip(p * lift / (1 - p + p * lift), 1e-4, 1 - 1e-4))
+            tests += int((win_n >= self.min_n).sum())
+        cut = self.alpha * FREE_TESTS / max(tests, FREE_TESTS)
         left = np.ones(len(win), bool)
         alarms = []
         while len(alarms) < max_alarms:
@@ -52,7 +73,7 @@ class Detector:
                 idx = np.flatnonzero((n >= self.min_n) & (late > n * p0))
                 if not len(idx):
                     continue
-                idx = idx[binom.sf(late[idx] - 1, n[idx], p0[idx]) < self.alpha]
+                idx = idx[binom.sf(late[idx] - 1, n[idx], p0[idx]) < cut]
                 if not len(idx):
                     continue
                 if self.rank == "llr":

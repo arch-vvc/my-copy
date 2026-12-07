@@ -8,10 +8,10 @@ from itertools import product
 from pathlib import Path
 
 import numpy as np
-from scipy.stats import binom, kendalltau
+from scipy.stats import kendalltau
 
 from . import adapter, trial
-from .detect import DIMS, Detector, window
+from .detect import DIMS, Detector, network_alarm, window
 
 ROOT = Path(__file__).resolve().parent.parent
 DATASETS = {"SCMS": "SCMS_Delivery_History_Dataset.csv", "DataCo": "DataCoSupplyChainDataset.csv"}
@@ -84,12 +84,29 @@ def events(arena, config):
                 continue
             if country is None:
                 base = arena.y[prior].mean()
-                caught |= bool(binom.sf(arena.y[win].sum() - 1, len(win), base) < trial.ALPHA)
+                caught |= network_alarm(int(arena.y[win].sum()), len(win), base)
             else:
                 hit = arena.values["dst"][win] == country
                 caught |= any(a["mask"][hit].mean() > 0.5 for a in det.search(win, prior, arena.y) if hit.any())
         out.append((name, expected, "caught" if caught else "missed"))
     return out
+
+
+def chance(arena, config, draws=200):
+    """How often a random country and random 9 month span counts as caught."""
+    det, rng = Detector(arena.flows, **config), np.random.default_rng(0)
+    names, counts = np.unique(arena.values["dst"], return_counts=True)
+    names, ends, hits = names[counts >= 300], arena.ends(arena.known), 0
+    for _ in range(draws):
+        country, first = rng.choice(names), int(rng.choice(ends[:-8]))
+        for end in range(first, first + 9):
+            win, prior = window(arena.months, arena.known, end)
+            hit = arena.values["dst"][win] == country
+            if len(win) >= 20 and hit.any() and any(
+                    a["mask"][hit].mean() > 0.5 for a in det.search(win, prior, arena.y)):
+                hits += 1
+                break
+    return hits / draws
 
 
 def main():
@@ -114,7 +131,9 @@ def main():
         if name == "SCMS":
             check += ["### Documented events", "", "| Event | Expected | Got |", "|---|---|---|"]
             check += [f"| {a} | {b} | {c} |" for a, b, c in events(arena, trial.CANDIDATES[chosen])]
-            check.append("")
+            rate = chance(arena, trial.CANDIDATES[chosen])
+            check += ["", (f"By chance, a random large country over a random 9 months counts as caught {rate:.0%} of the "
+                      "time, so these three hits are weak evidence."), ""]
     names += ["Target from the queue: match or beat both other searches on every disruption type.",
               "Read the tables above row by row; where the winner is behind, the target is not met."]
     check += ["Caveats: the settings are not independent, so the bootstrap interval is optimistic. The event",

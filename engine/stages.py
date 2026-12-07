@@ -4,11 +4,10 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .detect import Detector, label, month_index, window
+from .detect import Detector, label, month_index, network_alarm, quiet_alarm, window
 from .memory import build_bank, recall
 from .spine import stage
 
-SILENT_DAYS = 180
 Z_SERVICE = 1.645
 
 
@@ -80,12 +79,14 @@ def demand_surges(ctx):
 @stage("silent_suppliers", "Sense", ("HAS_PARTIES",))
 def silent_suppliers(ctx):
     f = ctx.flows.dropna(subset=["src"])
-    end = f["date"].max()
-    g = f.groupby("src")["date"].agg(["count", "max"]).reset_index()
-    g["days_silent"] = (end - g["max"]).dt.days
-    quiet = g[(g["count"] >= 10) & (g["days_silent"] > SILENT_DAYS)].sort_values("count", ascending=False)
-    return {"rule": f"no shipment for {SILENT_DAYS} days before {end.date()}", "count": len(quiet),
-            "suppliers": _top(quiet.rename(columns={"count": "past_shipments", "max": "last_seen"}))}
+    months = month_index(f)
+    end = int(months.max()) - 1  # the final month is usually incomplete
+    year = f[(months > end - 14) & (months <= end - 2)]["src"].value_counts()
+    recent = f[(months > end - 2) & (months <= end)]["src"].value_counts()
+    quiet = [{"supplier": s, "usual_in_2_months": round(n / 6, 1), "seen": int(recent.get(s, 0))}
+             for s, n in year[year >= 36].items() if quiet_alarm(int(recent.get(s, 0)), n / 6)]
+    return {"rule": f"far fewer shipments in the 2 months to {label(end)} than in the year before",
+            "count": len(quiet), "suppliers": quiet[:10]}
 
 
 # ── Diagnose ───────────────────────────────────────────────────────────────
@@ -129,11 +130,15 @@ def root_cause(ctx):
     known = f["late"].notna().to_numpy()
     y = f["late"].fillna(0).to_numpy()
     det = Detector(f, **ctx.config)
-    alerts = []
+    alerts, network = [], []
     for end in range(months[known].max() - 11, months[known].max() + 1):
         win, prior = window(months, known, end)
         if len(win) < 20 or len(prior) < 100:
             continue
+        base = (y[prior].sum() + 1) / (len(prior) + 2)
+        if network_alarm(int(y[win].sum()), len(win), base):
+            network.append({"window_end": label(end), "late_rate": round(float(y[win].mean()), 4),
+                            "usual_rate": round(float(base), 4)})
         for a in det.search(win, prior, y):
             rows = win[a.pop("mask")]
             late_rows = f.iloc[rows][f["late"].iloc[rows] == 1]
@@ -141,7 +146,8 @@ def root_cause(ctx):
                      evidence=late_rows["flow_id"].head(5).tolist())
             a["excess"] = round(a["late"] / a["n"] - a["usual_rate"], 4)
             alerts.append(a)
-    return {"searched": "last 12 months of 2 month windows", "count": len(alerts), "alerts": alerts[::-1][:15]}
+    return {"searched": "last 12 months of 2 month windows", "count": len(alerts), "alerts": alerts[::-1][:15],
+            "network_wide": network[::-1]}
 
 
 # ── Respond ────────────────────────────────────────────────────────────────
@@ -155,7 +161,7 @@ def _troubled_lanes(ctx, limit=8) -> list:
         for d, k in zip(a["dims"], a["key"]):
             mask &= (f[d] == k).fillna(False).to_numpy()
         picked = pd.concat([picked, f[mask]])
-    pool = picked if len(picked) else f[f["late"] == 1] if f["late"].notna().any() else f
+    pool = picked if len(picked) else f[f["late"] == 1]  # no evidence of trouble, no recommendation
     top = pool.groupby(["dst", "product", "src"]).size().sort_values(ascending=False).head(limit)
     return list(top.index)
 
