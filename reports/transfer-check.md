@@ -13,6 +13,8 @@ Kendall tau between trial score and real next month lift over 18 detector settin
 | South Africa strikes | caught | caught |
 | Eyjafjallajokull ash cloud | missed | missed |
 
+By chance, a random large country over a random 9 months counts as caught 52% of the time, so these three hits are weak evidence.
+
 ## DataCo: PASS
 
 Kendall tau between trial score and real next month lift over 18 detector settings: 0.39, bootstrap 95% interval [0.01, 0.68]. Pass needs the interval above 0.

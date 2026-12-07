@@ -5,14 +5,13 @@ import zlib
 
 import numpy as np
 import pandas as pd
-from scipy.stats import binom, poisson
 
-from .detect import DIMS, Detector, month_index, window
+from .detect import DIMS, Detector, month_index, network_alarm, quiet_alarm, window
 
 LATE_DOSES = (0.15, 0.3, 0.5)
 DROP_DOSES = (0.5, 0.8, 1.0)
 SURGE_DOSES = (1.0, 2.0, 4.0)
-ALPHA = 1e-3
+MIN_TRIALS = 15
 NAMES = {"src": "supplier delays", "dst": "destination delays", "product": "product delays",
          "all": "network wide delays", "silent": "a supplier going quiet", "surge": "demand surges"}
 CANDIDATES = {
@@ -103,7 +102,7 @@ def network_trials(arena: Arena, dose: float, n: int, seed: int) -> list:
         late = int(arena.y[win].sum())
         planted = late + int(rng.binomial(len(win) - late, dose))
         size = len(win)
-        alarm = lambda k, size=size, p=base: bool(binom.sf(k - 1, size, p) < ALPHA)
+        alarm = lambda k, size=size, p=base: network_alarm(k, size, p)
         rows.append({"caught": alarm(planted), "false": alarm(late)})
     return rows
 
@@ -125,7 +124,7 @@ def silent_trials(arena: Arena, dose: float, n: int, seed: int) -> list:
         expected = (src[year] == target).sum() / 6
         seen = int(((src == target) & (arena.months > end - 2) & (arena.months <= end)).sum())
         left = int(rng.binomial(seen, 1 - dose))
-        alarm = lambda k, mean=expected: bool(poisson.cdf(k, mean) < ALPHA)
+        alarm = lambda k, mean=expected: quiet_alarm(k, mean)
         rows.append({"caught": alarm(left), "false": alarm(seen)})
     return rows
 
@@ -166,6 +165,34 @@ def contest(arena: Arena, n: int = 12, seed: int = 1) -> dict:
             "rule": "highest caught + cause named - false alarm at dose 0.3"}
 
 
+def wilson(rate: float, n: int) -> tuple:
+    """95% interval for a proportion."""
+    z = 1.96
+    centre = (rate + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * np.sqrt(rate * (1 - rate) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return float(centre - half), float(centre + half)
+
+
+def grade(cell: dict) -> str:
+    if cell["trials"] < MIN_TRIALS:
+        return "untested"
+    low = wilson(cell["caught"], cell["trials"])[0]
+    gap = cell["caught"] - cell["false_alarm"]
+    if low >= 0.5 and low > wilson(cell["false_alarm"], cell["trials"])[1]:
+        return "protected"
+    return "partial" if gap >= 0.25 and low > cell["false_alarm"] else "unproven"
+
+
+def clean_alarm_rate(arena: Arena, det: Detector) -> float | None:
+    """Share of untouched past windows in which the search raises anything at all."""
+    fired = []
+    for end in arena.ends(arena.known):
+        win, prior = window(arena.months, arena.known, int(end))
+        if len(win) >= 20 and len(prior) >= 50:
+            fired.append(bool(det.search(win, prior, arena.y, max_alarms=1)))
+    return round(float(np.mean(fired)), 2) if fired else None
+
+
 def certify(flows: pd.DataFrame, caps: dict, config: dict, n: int = 20, seed: int = 2,
             strain_dose: float | None = None) -> dict:
     arena = Arena(flows)
@@ -190,17 +217,22 @@ def certify(flows: pd.DataFrame, caps: dict, config: dict, n: int = 20, seed: in
     else:
         skipped[NAMES["surge"]] = "needs destination and quantity columns"
 
-    grades = {"protected": [], "partial": [], "blind": [], "untested": []}
+    grades = {"protected": [], "partial": [], "unproven": [], "untested": []}
     for key, doses in pathogens.items():
-        middle = list(doses.values())[1]
-        if middle["trials"] < 5:
-            grades["untested"].append(NAMES[key])
-            continue
-        gain = middle["caught"] - middle["false_alarm"]
-        grades["protected" if gain >= 0.5 else "partial" if gain >= 0.25 else "blind"].append(NAMES[key])
-    text = {"protected": "Catches", "partial": "Sometimes catches", "blind": "Blind to", "untested": "Untested on"}
-    verdict = ". ".join(f"{text[g]} {', '.join(v)}" for g, v in grades.items() if v) + "."
-    cert = {"seed": seed, "trials_per_cell": n, "grading": "caught minus false alarm at the middle dose",
+        grades[grade(list(doses.values())[1])].append(NAMES[key])
+    text = {"protected": "Catches", "partial": "Sometimes catches", "unproven": "Cannot show it catches",
+            "untested": "Too few trials to judge"}
+    verdict = ". ".join(f"{text[g]} {', '.join(v)}" for g, v in grades.items() if v)
+    verdict = verdict + "." if verdict else "Nothing could be tested on this file: " + "; ".join(
+        f"{k} {v}" for k, v in skipped.items()) + "."
+    noise = None
+    if caps["HAS_DISRUPTIONS"]:
+        noise = clean_alarm_rate(arena, Detector(flows, **config))
+        if noise is not None:
+            verdict += f" With nothing planted, the cause search still alarms in {noise:.0%} of past windows."
+    cert = {"seed": seed, "trials_per_cell": n, "grading": "middle dose; protected needs the 95% lower bound of caught to be at least 0.5 and above "
+            "the upper bound of false alarm",
+            "clean_window_alarm_rate": noise,
             "verdict": verdict, "grades": grades, "pathogens": {NAMES[k]: v for k, v in pathogens.items()},
             "skipped": skipped}
     if strain_dose and caps["HAS_DISRUPTIONS"]:

@@ -30,6 +30,9 @@ jobs:
       - name: Unit tests and harnesses
         run: pytest tests/test_runner.py tests/test_harnesses.py tests/test_results_manifest.py -q
 
+      - name: Engine tests
+        run: pytest tests/engine tests/test_guard.py -q
+
       # Stages 1-6 end to end in a throwaway copy of the repo (~20 s).
       - name: Pipeline smoke test
         env:

@@ -5,9 +5,20 @@ from itertools import combinations
 
 import numpy as np
 import pandas as pd
-from scipy.stats import binom
+from scipy.stats import binom, poisson
 
 DIMS = ("src", "dst", "product")
+ALPHA = 1e-3
+
+
+def network_alarm(late: int, rows: int, usual_rate: float) -> bool:
+    """Is the whole window later than history allows?"""
+    return bool(rows and binom.sf(late - 1, rows, usual_rate) < ALPHA)
+
+
+def quiet_alarm(seen: int, expected: float) -> bool:
+    """Are a supplier's last 2 months improbably empty?"""
+    return bool(poisson.cdf(seen, expected) < ALPHA)
 
 
 class Detector:

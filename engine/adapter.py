@@ -24,7 +24,7 @@ SYNONYMS = {
     "scheduled_date": ["scheduled delivery date", "scheduled date", "promised date", "due date",
                        "expected delivery date", "eta", "required date"],
     "actual_date": ["delivered to client date", "actual delivery date", "delivery date", "received date",
-                    "arrival date", "shipping date dateorders", "delivered date"],
+                    "arrival date", "shipping date dateorders", "delivered date", "ship date"],
     "po_date": ["po sent to vendor date", "po date", "purchase order date", "order placed date"],
     "scheduled_days": ["days for shipment scheduled", "scheduled days", "promised lead time"],
     "actual_days": ["days for shipping real", "actual days", "actual lead time"],
@@ -73,15 +73,23 @@ def parse_dates(series: pd.Series) -> pd.Series:
     if pd.api.types.is_numeric_dtype(series):
         return pd.Series(pd.NaT, index=series.index, dtype="datetime64[ns]")
     unique = pd.Series(series.dropna().unique())
+    text = unique.astype(str)
+    # Decide day or month first once per column, never row by row.
+    parts = text.str.extract(r"^\s*(\d{1,2})[/.\-](\d{1,2})[/.\-]\d{2,4}").astype(float)
+    day_first = bool((parts[0] > 12).sum() > (parts[1] > 12).sum())
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        parsed = pd.to_datetime(unique.astype(str), format="mixed", errors="coerce")
+        parsed = pd.to_datetime(text, format="mixed", dayfirst=day_first, errors="coerce")
+    if parts.notna().all(axis=1).any():
+        wrong = parts[1 if day_first else 0] > 12  # contradicts the chosen order
+        parsed = parsed.mask(wrong)
     parsed = parsed.where(parsed.dt.year.between(1970, 2100))
     return pd.to_datetime(series.map(dict(zip(unique, parsed))), errors="coerce")
 
 
 def parse_numbers(series: pd.Series) -> pd.Series:
-    return pd.to_numeric(series.astype(str).str.replace(",", "", regex=False), errors="coerce")
+    text = series.astype(str).str.replace(r"(?i)^\s*(?:[£$€₹¥]|usd|gbp|eur|inr|rs\.?)\s*|[,\s]", "", regex=True)
+    return pd.to_numeric(text, errors="coerce")
 
 
 def _clean(name: str) -> str:
@@ -109,6 +117,8 @@ def _fits(series: pd.Series, role: str) -> bool:
         return parse_dates(sample).notna().mean() >= 0.2
     if role in NUMBER_ROLES:
         return parse_numbers(sample).notna().mean() >= 0.5
+    if series.nunique() < 2:  # a constant column cannot tell parties or products apart
+        return False
     return not pd.api.types.is_float_dtype(sample) and parse_dates(sample).notna().mean() < 0.5
 
 
@@ -150,7 +160,7 @@ def build(df: pd.DataFrame, mapping: dict) -> Tables:
     for days, target in (("scheduled_days", "scheduled_date"), ("actual_days", "actual_date")):
         if target not in cols and days in cols:
             flows[target] = flows["date"] + pd.to_timedelta(flows[days], unit="D")
-    if "po_date" not in cols and "actual_days" in cols:
+    if "po_date" not in cols and ("actual_days" in cols or "order" in cols.get("date", "").lower()):
         flows["po_date"] = flows["date"]
     for fallback in ("scheduled_date", "actual_date", "po_date"):
         # the anchor date: the mapped one, else the promised date, else what exists

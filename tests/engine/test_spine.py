@@ -60,3 +60,22 @@ def test_safer_capable_supplier_beats_a_bigger_riskier_one():
     cand = pd.DataFrame({"src": ["huge_risky", "safe", "tiny_safe"],
                          "capacity": [10_000, 500, 10], "risk": [0.9, 0.05, 0.01]})
     assert stages.rank_backups(cand, needed=400).src.tolist() == ["safe", "huge_risky", "tiny_safe"]
+
+
+def test_day_first_dates_and_currency():
+    dates = adapter.parse_dates(pd.Series(["05/03/2019", "25/03/2019"]))
+    assert dates.dt.month.tolist() == [3, 3]
+    assert adapter.parse_dates(pd.Series(["2019-03-05", "11/8/2016"])).notna().all()
+    assert adapter.parse_numbers(pd.Series(["£1,234.50", "USD 7", "See DN-304"])).tolist()[:2] == [1234.5, 7.0]
+
+
+def test_constant_column_is_not_a_destination():
+    df = tiny().assign(Country="India").drop(columns="Ship To")
+    assert "dst" not in adapter.propose(df)
+
+
+def test_nothing_late_means_no_recommendation():
+    df = tiny()
+    df["Actual Delivery Date"] = df["Promised Date"]
+    report = spine.run_stages(adapter.build(df, adapter.propose(df)))
+    assert report["stages"]["backup_supplier"]["plans"] == []

@@ -37,3 +37,17 @@ def test_pipeline_writes_contests(tmp_path):
     report = pipeline.run(df, adapter.propose(df), tmp_path, "tiny", trials_per_cell=6)
     assert report["contests"]["cause_search"]["winner"] in trial.CANDIDATES
     assert (tmp_path / "certificate.json").exists()
+
+
+def test_grades_need_enough_trials_and_a_clear_gap():
+    assert trial.grade({"trials": 6, "caught": 1.0, "false_alarm": 0.0}) == "untested"
+    assert trial.grade({"trials": 20, "caught": 0.9, "false_alarm": 0.05}) == "protected"
+    assert trial.grade({"trials": 20, "caught": 0.55, "false_alarm": 0.05}) != "protected"
+    assert trial.grade({"trials": 20, "caught": 0.3, "false_alarm": 0.2}) == "unproven"
+
+
+def test_untestable_file_says_so():
+    df = tiny()[["Ship To", "Promised Date"]]
+    tables = adapter.build(df, adapter.propose(df))
+    cert = trial.certify(tables.flows, spine.capabilities(tables), {}, n=5)
+    assert cert["verdict"].startswith("Nothing could be tested")

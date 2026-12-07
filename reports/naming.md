@@ -28,6 +28,8 @@
 | singles, least expected | destination delays | 0.97 | 0.97 | 0.03 |
 | singles, least expected | product delays | 0.30 | 0.23 | 0.03 |
 
+Target from the queue: match or beat both other searches on every disruption type.
+Read the tables above row by row; where the winner is behind, the target is not met.
 
-Result of the 8 December run: met everywhere except SCMS destination delays, where the winner names 0.38
-against 0.42 for destination only (while catching 0.75 against 0.60, with more false alarms: 0.30 against 0.07).
+Result: met everywhere except SCMS destination delays, where the winner names 0.38 against 0.42 for
+destination only (while catching 0.75 against 0.60, with more false alarms: 0.30 against 0.07).
