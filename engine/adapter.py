@@ -20,17 +20,20 @@ SYNONYMS = {
     "product": ["molecule test type", "product", "item", "sku", "product name", "material", "drug name",
                 "category name", "commodity", "part number"],
     "qty": ["line item quantity", "order item quantity", "quantity", "qty", "units", "volume", "order qty"],
-    "value": ["line item value", "order item total", "sales", "value", "amount", "revenue", "total price"],
+    "value": ["line item value", "order item total", "sales", "value", "amount", "revenue", "total price", "price"],
     "scheduled_date": ["scheduled delivery date", "scheduled date", "promised date", "due date",
-                       "expected delivery date", "eta", "required date"],
+                       "expected delivery date", "eta", "required date",
+                       "estimated delivery date", "committed date", "planned delivery date"],
     "actual_date": ["delivered to client date", "actual delivery date", "delivery date", "received date",
-                    "arrival date", "shipping date dateorders", "delivered date", "ship date"],
+                    "arrival date", "shipping date dateorders", "delivered date", "ship date",
+                    "delivered customer date"],
     "po_date": ["po sent to vendor date", "po date", "purchase order date", "order placed date"],
     "scheduled_days": ["days for shipment scheduled", "scheduled days", "promised lead time"],
     "actual_days": ["days for shipping real", "actual days", "actual lead time"],
 }
 DATE_ROLES = {"date", "scheduled_date", "actual_date", "po_date"}
 NUMBER_ROLES = {"qty", "value", "scheduled_days", "actual_days"}
+PLAN_WORDS = {"estimated", "expected", "scheduled", "promised", "planned", "committed", "due", "eta", "required"}
 
 
 class AdapterError(ValueError):
@@ -113,11 +116,15 @@ def _fits(series: pd.Series, role: str) -> bool:
     sample = series.dropna().head(500)
     if sample.empty:
         return False
+    if role == "actual_date" and PLAN_WORDS & set(_clean(series.name).split()):  # a plan is not an outcome
+        return False
     if role in DATE_ROLES:
         return parse_dates(sample).notna().mean() >= 0.2
     if role in NUMBER_ROLES:
         return parse_numbers(sample).notna().mean() >= 0.5
     if series.nunique() < 2:  # a constant column cannot tell parties or products apart
+        return False
+    if len(series) >= 100 and series.nunique() > len(series) / 2:  # an id per row names nobody twice
         return False
     return not pd.api.types.is_float_dtype(sample) and parse_dates(sample).notna().mean() < 0.5
 

@@ -79,3 +79,13 @@ def test_nothing_late_means_no_recommendation():
     df["Actual Delivery Date"] = df["Promised Date"]
     report = spine.run_stages(adapter.build(df, adapter.propose(df)))
     assert report["stages"]["backup_supplier"]["plans"] == []
+
+
+def test_estimated_date_is_a_plan_and_a_per_row_id_is_not_a_party():
+    df = tiny().rename(columns={"Promised Date": "estimated_delivery_date",
+                                "Actual Delivery Date": "delivered_customer_date", "Ship To": "customer_state"})
+    df["customer_id"] = [f"c{i}" for i in range(len(df))]
+    mapping = adapter.columns_of(adapter.propose(df))
+    assert mapping["scheduled_date"] == "estimated_delivery_date"
+    assert mapping["actual_date"] == "delivered_customer_date"
+    assert mapping["dst"] == "customer_state"
