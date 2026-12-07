@@ -9,6 +9,7 @@ from scipy.stats import binom, poisson
 
 DIMS = ("src", "dst", "product")
 ALPHA = 1e-3
+PRIOR_ROWS = 30  # a short history is blended with this many rows at the network's usual rate
 FREE_TESTS = 20  # beyond this many slices in a window, each one has to clear a stricter bar
 
 
@@ -57,7 +58,7 @@ class Detector:
             win_late = np.bincount(codes[win], weights=y_win, minlength=size)
             rest = (y_win.sum() - win_late + 1) / (len(win) - win_n + 2)
             lift = np.maximum(1.0, rest / (1 - rest) * (1 - base) / base)  # odds ratio, never below 1
-            p = (past_late + 2 * base) / (past_n + 2)
+            p = (past_late + PRIOR_ROWS * base) / (past_n + PRIOR_ROWS)
             stats.append(np.clip(p * lift / (1 - p + p * lift), 1e-4, 1 - 1e-4))
             tests += int((win_n >= self.min_n).sum())
         cut = self.alpha * FREE_TESTS / max(tests, FREE_TESTS)

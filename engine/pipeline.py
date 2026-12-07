@@ -46,7 +46,7 @@ def run(df, mapping, out: Path, source: str, trial_on=True, trials_per_cell=20, 
     caps = spine.capabilities(tables)
     contests, config = {}, {}
     if trial_on and caps["HAS_DISRUPTIONS"]:
-        contests["cause_search"] = trial.contest(trial.Arena(tables.flows), n=max(4, trials_per_cell // 2))
+        contests["cause_search"] = trial.contest(trial.Arena(tables.flows), n=trials_per_cell * 2)
         config = trial.CANDIDATES[contests["cause_search"]["winner"]]
     report = {"source": source, "rows": len(tables.flows), "mapping": adapter.columns_of(mapping)}
     report.update(spine.run_stages(tables, config))
