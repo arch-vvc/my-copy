@@ -5,7 +5,7 @@ Branch `night/overnight-2026-12-08`, based on `my-copy` main. `origin` is untouc
 ## What changed
 - `engine/`: any CSV to four tables, 13 small stages, vaccine trial and certificate, rule contests, memory bank.
 - `engine_app.py`: Upload, Certificate, Disruptions, Response, Live.
-- README and `app.py` state each dataset's origin;
+- README and `app.py` state each dataset's origin.
 
 ## Numbers
 - SCMS runs in about 4 s, DataCo in about 14 s. No stage failed. 53 tests pass; ruff passes on the new code.
