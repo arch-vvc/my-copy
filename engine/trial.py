@@ -148,7 +148,7 @@ def surge_trials(arena: Arena, dose: float, n: int, seed: int) -> list:
     return rows
 
 
-def contest(arena: Arena, n: int = 12, seed: int = 1) -> dict:
+def contest(arena: Arena, n: int = 40, seed: int = 1) -> dict:
     """Choose the cause search on tuning seed `seed`; certification uses other seeds."""
     scores = {}
     for label, config in CANDIDATES.items():

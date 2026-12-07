@@ -114,7 +114,7 @@ def main():
     check = ["# Does the vaccine trial predict real performance?", ""]
     for name in DATASETS:
         arena = trial.Arena(load(name))
-        chosen = trial.contest(arena, n=10)["winner"]
+        chosen = trial.contest(arena)["winner"]
         names += [f"## {name} (contest winner on tuning seed 1: {chosen})", "",
                   "| Search | Disruption | Caught | Cause named | False alarm |", "|---|---|---|---|---|"]
         for label in ("destination only", "wide, most surplus", chosen):

@@ -75,15 +75,44 @@ def rows_behind(ids):
     st.dataframe(flows[flows.flow_id.isin(ids)], hide_index=True)
 
 
+GRADES = {"protected": "🟢 Catches", "partial": "🟡 Sometimes", "unproven": "🔴 Not shown", "untested": "⚪ Too few trials"}
+
+
+def scorecard(cert):
+    """One row per disruption, at the middle dose, which is the one the grade is based on."""
+    graded = {name: grade for grade, names in cert["grades"].items() for name in names}
+    if not graded:
+        st.warning(cert["verdict"])
+        return
+    boxes = st.columns(3)
+    boxes[0].metric("Disruption types caught", f"{len(cert['grades']['protected'])} of {len(graded)}")
+    if cert["clean_window_alarm_rate"] is not None:
+        boxes[1].metric("Past windows with an alarm", f"{cert['clean_window_alarm_rate']:.0%}")
+        boxes[2].metric("Alarms by chance alone", f"{cert['shuffled_alarm_rate']:.0%}",
+                        help="The same search on shuffled data, where every alarm is false.")
+    rows = []
+    for name, doses in cert["pathogens"].items():
+        dose, cell = list(doses.items())[1]
+        rows.append({"Disruption": name.capitalize(), "Grade": GRADES[graded[name]], "Planted at": f"{float(dose):.0%}",
+                     "Caught": percent(cell.get("caught")), "False alarm": percent(cell.get("false_alarm")),
+                     "Right cause named": percent(cell.get("cause_named")), "Trials": cell["trials"]})
+    st.dataframe(pd.DataFrame(rows), hide_index=True)
+
+
+def percent(value):
+    return "n/a" if value is None else f"{value:.0%}"
+
+
 def certificate_page():
     header("Protection certificate")
     cert = state.report["certificate"]
-    st.subheader(cert["verdict"])
-    st.caption("Known disruptions were planted in a copy of your data and searched for blind. "
-               "False alarm is how often the same alarm fires with nothing planted.")
-    for name, doses in cert["pathogens"].items():
-        st.markdown(f"**{name.capitalize()}**")
-        st.dataframe(pd.DataFrame(doses).T.rename_axis("dose"))
+    st.caption("Known disruptions were planted in a copy of your data and searched for blind.")
+    scorecard(cert)
+    with st.expander("In words, and every dose"):
+        st.write(cert["verdict"])
+        for name, doses in cert["pathogens"].items():
+            st.markdown(f"**{name.capitalize()}**")
+            st.dataframe(pd.DataFrame(doses).T.rename_axis("dose"))
     for name, why in cert["skipped"].items():
         st.info(f"Not tested, {name}: {why}")
     st.subheader("Which stages ran")
