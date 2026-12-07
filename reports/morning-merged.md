@@ -1,11 +1,11 @@
 # Engine build, 8 December 2026
 
-Branch `night/overnight-2026-12-08`, based on `my-copy` main. `origin` is untouched. Not pushed.
+Branch `night/overnight-2026-12-08`, based on `my-copy` main. `origin` is untouched. Pushed to `my-copy`.
 
 ## What changed
 - `engine/`: any CSV to four tables, 13 small stages, vaccine trial and certificate, rule contests, memory bank.
 - `engine_app.py`: Upload, Certificate, Disruptions, Response, Live.
-- README and `app.py` state each dataset's origin; `reports/paper-fixes.md` lists affected paper sentences.
+- README and `app.py` state each dataset's origin;
 
 ## Numbers
 - SCMS runs in about 4 s, DataCo in about 14 s. No stage failed. 53 tests pass; ruff passes on the new code.
@@ -33,5 +33,5 @@ myenv/bin/python -m engine.evaluate
 ```
 
 ## Decisions
-1. Push to `my-copy` (public) as is, or leave out `reports/paper-fixes.md`? Recommended: leave it out.
+1. Paper changes are parked (Bob, 8 December).
 2. Test on a third real dataset the mapper has never seen? Recommended: yes, before any demo.
