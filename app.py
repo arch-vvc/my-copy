@@ -285,6 +285,16 @@ def unwrap_regressor(bundle):
 st.toggle("Dark mode", key="dark_mode")   # pinned top right, under the menu (see ui.py)
 st.title("Immunological supply chain")
 st.caption("Self healing supply chains with AI digital antibodies. PES University, PW26_RGP_01.")
+with st.expander("Where the data comes from"):
+    st.markdown(
+        "- **ARCOS format table** (`arcos_sampled_50k.csv`): synthetic, produced by "
+        "`src/generate_arcos.py`. Not DEA data, even where company names are those of real firms.\n"
+        "- **Disruption table** (`disruption_processed.csv`): not observed data from a known "
+        "source. Recovery times and memory matches built on it are illustrations only.\n"
+        "- **SCMS Delivery History**: USAID procurement and delivery records.\n"
+        "- **DataCo Supply Chain**: public Kaggle dataset.\n"
+        "- **Freight indicators**: weekly series; each row names its publisher."
+    )
 
 # ── Tabs ───────────────────────────────────────────────────────────────────
 (tab_overview, tab_graph, tab_anomaly, tab_risk, tab_recovery,
@@ -884,7 +894,7 @@ with tab_risk:
             st.markdown("#### Is the GNN score a detector?: node-level injection benchmark")
             st.caption(
                 f"On held-out seeds {_gb['seeds']}, {_gb['n_injected_per_seed']} structural anomalies "
-                "are planted into a copy of the real graph (starved, flooded, or rewired nodes), the "
+                "are planted into a copy of the graph (starved, flooded, or rewired nodes), the "
                 "autoencoder is retrained from scratch on each copy, and its score is asked to rank the "
                 "planted nodes against simple degree/volume z-score baselines. This is the only ground "
                 "truth behind the 'structurally anomalous' label."
@@ -1258,13 +1268,13 @@ with tab_recovery:
     st.divider()
     st.markdown("### SCMS Spine: Real Unified Dataset (north-star)")
     st.caption(
-        "The rest of this project (ARCOS) has a real NETWORK but no real "
-        "disruptions, recovery numbers had to be borrowed from a separate "
-        "synthetic table, and the two share no entities. This section is the "
+        "The ARCOS format network in this project is synthetic and has no "
+        "observed disruptions, so recovery numbers had to be borrowed from a separate "
+        "table of unknown origin, and the two share no entities. This section is the "
         "fix, and it leads the tab because it is the strongest: the SCMS "
         "health-commodity dataset carries the NETWORK "
         "(Vendor → Molecule → Country) AND real DISRUPTIONS "
-        "(late shipments, real delay durations) in the SAME rows. No synthetic "
+        "(late shipments, real delay durations) in the SAME rows. No borrowed "
         "table, no cross-dataset subtraction, every number below is one "
         "coherent real dataset."
     )
@@ -1705,10 +1715,10 @@ with tab_recovery:
     st.caption(
         "REVISED METHODOLOGY (for A/B against app.py). Unlike the abstract "
         "what-if calculator (demoted to the bottom of this tab), which has no "
-        "knowledge of your graph, this section searches the real ARCOS graph "
+        "knowledge of your graph, this section searches the synthetic ARCOS format graph "
         "for a proven alternative, a "
         "distributor already connected to both the manufacturer and the "
-        "retailer, but it reports only claims the REAL data can support: "
+        "retailer, but it reports only claims that graph can support: "
         "whether that alternate can actually absorb the lost volume, and how "
         "many nodes are genuinely single-sourced. The fabricated "
         "'days saved' figure (a subtraction across two unrelated tables) is "
@@ -1767,12 +1777,12 @@ with tab_recovery:
 
         st.markdown(
             "**What we claim vs. what we don't.** The network can *prove* two "
-            "things from real transaction data: (1) whether a proven alternate "
+            "things from its transaction rows: (1) whether a proven alternate "
             "exists, and (2) whether that alternate has the **capacity** to "
             "absorb the disrupted shipment's volume. It **cannot** prove a "
             "recovery-time saving, that would require joining our ARCOS graph "
-            "to an unrelated synthetic disruption table, which we no longer do. "
-            "Recovery-days below is a historical population prior, shown for "
+            "to an unrelated disruption table of unknown origin, which we no longer do. "
+            "Recovery-days below is an average from that table, shown for "
             "context only and never subtracted."
         )
 
@@ -1840,12 +1850,12 @@ with tab_recovery:
         st.markdown("#### Baseline (demoted): Abstract What-If Strategy Calculator")
         st.warning(
             "**This is the OLD approach, kept only for contrast.** It is an "
-            "ABSTRACT what-if calculator driven by the *synthetic* disruption "
-            "table, it takes the sliders below, not your real supply graph, so "
+            "ABSTRACT what-if calculator driven by a disruption "
+            "table of *unknown origin*, it takes the sliders below, not a supply graph, so "
             "it can never name a real backup supplier, and its recovery numbers "
             "cross an illegitimate dataset seam. The two sections **above**, "
             "**SCMS Spine** (real unified dataset) and **Network-Grounded "
-            "Response Plan** (real graph, capacity-checked), are the actual "
+            "Response Plan** (synthetic graph, capacity-checked), are the actual "
             "methodology. This calculator is shown so you can see what we moved "
             "away from, not as something to rely on."
         )
@@ -1855,9 +1865,9 @@ with tab_recovery:
             "every feature except backup-supplier status; see recovery_predictor.py). "
             "Instead it predicts recovery time **under each candidate strategy** and "
             "recommends whichever is fastest. This is decision support based on "
-            "historical association, not a causal guarantee, the per-case number "
+            "association within that table, not a causal guarantee, the per-case number "
             "carries real error, but the ranking is a stable effect over thousands "
-            "of past disruptions."
+            "of its rows."
         )
         st.caption(
             "Industry and Supplier Region are not shown here, mutual-information "
@@ -2216,18 +2226,18 @@ with tab_multi:
 # TAB 8, IMMUNOLOGICAL MEMORY (FAISS)
 # ══════════════════════════════════════════════════════════════════════════
 with tab_memory:
-    specimen("Specimen 07 · 100,000 past disruptions", "Antibody library")
+    specimen("Specimen 07 · 100,000 disruption records", "Antibody library")
     try:
         report_verdict("Recalled disruptions predict recovery to 36.3 days error, against 42.3 days for the plain average")
     except Exception:
         pass
-    blurb("The index of 100,000 past disruptions and what the system recalls for each new anomaly.")
+    blurb("The index of 100,000 disruption records (origin unknown) and what the system recalls for each new anomaly.")
 
     st.caption(
-        "Models memory B-cells: stores 100K historical disruption signatures as "
+        "Models memory B-cells: stores 100K disruption records as "
         "8-dimensional vectors in a FAISS index. When a new anomaly is detected, "
-        "the system retrieves the top-3 most similar past disruptions and surfaces "
-        "the response strategies that worked. This is adaptive immunity with recall."
+        "the system retrieves the top-3 most similar records and surfaces "
+        "the response strategies listed on them. This is adaptive immunity with recall."
     )
 
     MEM_REPORT   = os.path.join(OUT, "memory_report.txt")
@@ -2253,8 +2263,8 @@ with tab_memory:
         st.divider()
 
         # ── Top response types retrieved ─────────────────────────────────
-        st.markdown("#### Most Common Historical Response Strategies")
-        st.caption("When the system recalls a similar past disruption, what responses did it find?")
+        st.markdown("#### Most Common Recorded Response Strategies")
+        st.caption("When the system recalls a similar record, what responses did it find?")
         if "match_response_type" in df_mem.columns:
             resp_counts = df_mem["match_response_type"].value_counts().reset_index()
             resp_counts.columns = ["Response Strategy", "Count"]
@@ -2301,9 +2311,9 @@ with tab_memory:
         # ── Match distance distribution ──────────────────────────────────
         st.markdown("#### Match Quality: How Close Are Retrieved Memories?")
         st.caption(
-            "Lower L2 distance = more similar historical disruption. "
+            "Lower L2 distance = more similar record. "
             "Most matches cluster below 1.0, meaning the memory index is finding "
-            "genuinely relevant past events, not random noise."
+            "close records in feature space; this does not show they are real events."
         )
         if "match_distance" in df_mem.columns:
             fig_dist, ax_dist = plt.subplots(figsize=(8, 3))
@@ -2330,7 +2340,7 @@ with tab_memory:
 
         # ── Sample retrieval table ───────────────────────────────────────
         st.markdown("#### Sample Memory Retrievals")
-        st.caption("Each row is one historical disruption retrieved for a detected anomaly.")
+        st.caption("Each row is one disruption record retrieved for a detected anomaly.")
         cols_to_show = [c for c in [
             "anomaly_idx", "manufacturer", "retailer", "anomaly_score",
             "match_rank", "match_distance", "match_recovery_days",
